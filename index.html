@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StreamZ</title>
+<meta name="claude:search" content="Prototype de site de streaming de films et séries à la demande, avec catalogue, recherche, filtres par genre, fiches de titres, saisons et épisodes et lecteur vidéo. Interface sombre, en français.">
+<style>
+:root{--bg:#0b2a1f;--surface:#143d2c;--surface2:#1c5238;--text:#fff8f0;--muted:#c9dccf;--accent:#d62828;--border:#2c6a4c;color-scheme:dark}
+body{background:radial-gradient(circle at top,#15533c 0%,#0b2a1f 60%,#081d16 100%) fixed}
+.logo{color:#ffd166}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.flake{position:absolute;top:-20px;color:#fff;opacity:.85;animation:fall linear infinite;user-select:none}
+@keyframes fall{to{transform:translateY(110vh)}}
+.banner{text-align:center;background:linear-gradient(90deg,#d62828,#2a9d5c);color:#fff;padding:8px;font-size:14px;font-weight:600}
+.card .poster{position:relative}
+.card .poster::before{content:'🎁';position:absolute;top:8px;right:10px;font-size:20px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{position:sticky;top:0;z-index:10;background:rgba(13,13,18,.95);backdrop-filter:blur(8px);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{font-weight:800;color:var(--accent);font-size:1.4rem;cursor:pointer;letter-spacing:.5px}
+#q{flex:1;min-width:160px;padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;scrollbar-width:none}
+.chip{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:6px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;font-size:14px}
+.chip.active{background:var(--accent);border-color:var(--accent)}
+main{padding:0 16px 40px;max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.card{cursor:pointer;border-radius:10px;overflow:hidden;background:var(--surface);transition:transform .15s}
+.card:hover{transform:scale(1.03)}
+.poster{aspect-ratio:2/3;display:flex;align-items:flex-end;padding:12px;font-weight:700;font-size:16px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.card .info{padding:8px 10px;font-size:13px;color:var(--muted)}
+.card .info b{color:var(--text);display:block;font-size:14px;margin-bottom:2px}
+.back{background:none;border:none;color:var(--text);font-size:16px;cursor:pointer;padding:12px 0}
+.detail h1{margin:8px 0 4px;font-size:1.8rem}
+.meta{color:var(--muted);margin:0 0 16px;font-size:14px}
+video{width:100%;background:#000;border-radius:10px;aspect-ratio:16/9;display:block}
+#notice{color:var(--muted);font-size:14px;margin:10px 0;min-height:1em}
+.synopsis{line-height:1.5;margin:16px 0}
+.btn{background:var(--accent);color:#fff;border:none;padding:12px 22px;border-radius:8px;font-size:16px;cursor:pointer;font-weight:600}
+.btn.ghost{background:var(--surface2);color:var(--text);width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;padding:12px 14px;font-weight:500}
+.btn.ghost span{color:var(--muted);font-size:13px}
+select{padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;margin-bottom:12px}
+.empty{color:var(--muted);text-align:center;padding:40px}
+.poster{position:relative;overflow:hidden;padding:0}
+.poster svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ptitle{position:absolute;left:0;right:0;bottom:0;padding:28px 12px 12px;background:linear-gradient(transparent,rgba(0,0,0,.8));color:#fff;font-weight:700;font-size:15px;line-height:1.2;z-index:1}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo" onclick="backHome()">STREAMZ 🎄</span>
+  <input id="q" type="search" placeholder="Rechercher un film ou une série" oninput="onSearch()">
+</header>
+<div class="banner">🎅 Joyeux Noël ! Profite de la sélection des fêtes 🎄</div>
+<div id="app"></div>
+<div class="snow" id="snow"></div>
+
+<script>
+// ===== Catalogue : remplace les url par tes vraies sources vidéo (MP4 ou HLS) =====
+const CATALOG = [
+  {id:'s1',type:'serie',title:'Néon Cité',year:2025,genre:'Science-fiction',synopsis:"Dans une métropole saturée de publicités holographiques, une hackeuse découvre un complot.",colors:['#0f5f4a','#06241c'],
+    seasons:[
+      {n:1,episodes:[{t:'Le Réveil',d:'52 min',url:''},{t:'Faux Semblants',d:'48 min',url:''}]},
+      {n:2,episodes:[{t:'Retour',d:'50 min',url:''}]}
+    ]},
+  {id:'s2',type:'serie',title:'Les Gardiens',year:2024,genre:'Action',synopsis:"Une équipe d'agents spéciaux protège une ville qui ne sait pas qu'elle est en danger.",colors:['#5f1e2a','#2a0b12'],
+    seasons:[
+      {n:1,episodes:[{t:'Premier Contact',d:'44 min',url:''},{t:'Sous Pression',d:'46 min',url:''}]}
+    ]},
+  {id:'s3',type:'serie',title:'Sous la Surface',year:2026,genre:'Thriller',synopsis:"Après la disparition de son frère, une plongeuse reprend ses recherches au fond d'un lac.",colors:['#1e5f5f','#0b2a2a'],
+    seasons:[
+      {n:1,episodes:[{t:'Profondeurs',d:'41 min',url:''},{t:'Silence',d:'43 min',url:''},{t:'Remontée',d:'47 min',url:''}]}
+    ]}
+];
+
+// ===== État =====
+let current = null;
+let currentSeason = 0;
+let genre = 'Tous';
+const progress = {}; // reprise de lecture (en mémoire)
+const genres = ['Tous', ...new Set(CATALOG.map(t => t.genre))];
+const app = document.getElementById('app');
+
+// ===== Affiches illustrées (SVG, sans image externe) =====
+function posterSVG(t) {
+  const seed = t.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const flakes = Array.from({length: 22}, (_, i) => {
+    const x = (seed * (i + 3) * 37) % 200;
+    const y = (seed * (i + 7) * 53) % 240;
+    return `<circle cx="${x}" cy="${y}" r="${1.5 + (i % 3)}" fill="#fff" opacity=".8"/>`;
+  }).join('');
+  const tx = 60 + (seed % 80);
+  const tree = `
+    <polygon points="${tx},78 ${tx-36},150 ${tx+36},150" fill="#1f7a4a"/>
+    <polygon points="${tx},115 ${tx-48},200 ${tx+48},200" fill="#17633b"/>
+    <polygon points="${tx},150 ${tx-58},236 ${tx+58},236" fill="#0f4d2c"/>
+    <rect x="${tx-6}" y="236" width="12" height="14" fill="#5a3a1e"/>
+    <polygon points="${tx},62 ${tx-6},76 ${tx+6},76" fill="#ffd166"/>
+    <circle cx="${tx}" cy="60" r="3" fill="#ffd166"/>`;
+  const moon = t.type === 'film' ? `<circle cx="160" cy="42" r="16" fill="#fff4c2" opacity=".9"/>` : '';
+  return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="g${t.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.colors[0]}"/><stop offset="1" stop-color="${t.colors[1]}"/></linearGradient></defs>
+    <rect width="200" height="300" fill="url(#g${t.id})"/>
+    ${moon}${flakes}${tree}
+    <ellipse cx="100" cy="262" rx="130" ry="24" fill="#eef6ff"/>
+  </svg>`;
+}
+
+// ===== Vues =====
+function renderHome() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const items = CATALOG.filter(t =>
+    (genre === 'Tous' || t.genre === genre) && t.title.toLowerCase().includes(q)
+  );
+  app.innerHTML = `
+    <div class="chips">${genres.map(g =>
+      `<button class="chip ${g === genre ? 'active' : ''}" onclick="setGenre('${g}')">${g}</button>`).join('')}
+    </div>
+    <main>${items.length
+      ? `<div class="grid">${items.map(cardHTML).join('')}</div>`
+      : '<p class="empty">Aucun titre trouvé.</p>'}
+    </main>`;
+}
+
+function cardHTML(t) {
+  return `
+    <div class="card" onclick="openTitle('${t.id}')">
+      <div class="poster">${posterSVG(t)}<div class="ptitle">${t.title}</div></div>
+      <div class="info">${t.year} · ${t.type === 'film' ? 'Film' : 'Série'} · ${t.genre}</div>
+    </div>`;
+}
+
+function renderDetail() {
+  const t = current;
+  const isFilm = t.type === 'film';
+  let content;
+  if (isFilm) {
+    content = `<button class="btn" onclick="playFilm()">▶ Regarder</button>`;
+  } else {
+    const season = t.seasons[currentSeason];
+    content = `
+      <select onchange="currentSeason=+this.value;renderDetail()">
+        ${t.seasons.map((s, i) => `<option value="${i}" ${i === currentSeason ? 'selected' : ''}>Saison ${s.n}</option>`).join('')}
+      </select>
+      ${season.episodes.map((ep, i) => `
+        <button class="btn ghost" onclick="playEp(${i})">
+          <span>${i + 1}. ${ep.t}</span><span>${ep.d}</span>
+        </button>`).join('')}`;
+  }
+  app.innerHTML = `
+    <main class="detail">
+      <button class="back" onclick="backHome()">← Retour</button>
+      <h1>${t.title}</h1>
+      <p class="meta">${t.year} · ${t.genre} · ${isFilm ? t.duration : t.seasons.length + ' saison(s)'}</p>
+      <video id="player" controls playsinline></video>
+      <div id="notice"></div>
+      <p class="synopsis">${t.synopsis}</p>
+      ${content}
+    </main>`;
+}
+
+// ===== Navigation =====
+function setGenre(g) { genre = g; renderHome(); }
+function onSearch() { if (!current) renderHome(); }
+function openTitle(id) {
+  current = CATALOG.find(t => t.id === id);
+  currentSeason = 0;
+  renderDetail();
+  window.scrollTo(0, 0);
+}
+function backHome() {
+  current = null;
+  renderHome();
+  window.scrollTo(0, 0);
+}
+
+// ===== Lecteur =====
+function playFilm() {
+  loadSrc(current.url, current.id, current.title);
+}
+function playEp(i) {
+  const ep = current.seasons[currentSeason].episodes[i];
+  const label = `${current.title} · S${current.seasons[currentSeason].n} · ${ep.t}`;
+  loadSrc(ep.url, `${current.id}|${currentSeason}|${i}`, label, ep.url);
+}
+function loadSrc(url, key, label) {
+  const v = document.getElementById('player');
+  const notice = document.getElementById('notice');
+  v.scrollIntoView({behavior: 'smooth', block: 'center'});
+  if (!url) {
+    v.removeAttribute('src');
+    v.load();
+    notice.textContent = `Aucune vidéo liée à « ${label} ». Ajoute son URL dans le catalogue.`;
+    return;
+  }
+  notice.textContent = '';
+  v.src = url;
+  v.onloadedmetadata = () => {
+    if (progress[key]) v.currentTime = progress[key];
+    v.play().catch(() => {});
+  };
+  v.ontimeupdate = () => { progress[key] = v.currentTime; };
+}
+
+// Flocons de neige
+const snowBox = document.getElementById('snow');
+const FLAKES = ['❄','❅','❆','•'];
+for (let i = 0; i < 40; i++) {
+  const f = document.createElement('span');
+  f.className = 'flake';
+  f.textContent = FLAKES[i % FLAKES.length];
+  f.style.left = Math.random() * 100 + 'vw';
+  f.style.fontSize = (8 + Math.random() * 14) + 'px';
+  f.style.animationDuration = (8 + Math.random() * 12) + 's';
+  f.style.animationDelay = -Math.random() * 20 + 's';
+  snowBox.appendChild(f);
+}
+
+renderHome();
+</script>
+</body>
+</html>
